@@ -4,6 +4,8 @@ Actionable legal resources, model laws, and strategy documents for people workin
 
 ## What's Here
 
+**Search all model laws and policy:** https://civicworks.github.io/DemPlan/search/ — search by meaning or keyword, filter by level, type, tag, and year, and get a short cited answer. Full index of topics: [Model Law Library](./model-law/).
+
 ### [Model Laws: REIN-ICE](./model-law/rein-ice/)
 
 **Restraining Enforcement through Informed Noncooperation — Immigration & Customs Enforcement**
@@ -19,6 +21,18 @@ A curated, sourced collection of model policies, enacted laws, and legal tools f
 | [Enacted State Laws](./model-law/rein-ice/05-enacted-state-laws.md) | Statewide protections — California, Oregon, Illinois, New Jersey, Washington, New York |
 | [Local Executive Actions](./model-law/rein-ice/06-local-responses.md) | What mayors can do immediately without legislation |
 | [**City Attorney: Existing Authority**](./model-law/rein-ice/07-city-attorney-existing-authority.md) | What a city attorney can do **now** — injunctions, FTCA claims, constitutional theories, election protection. 9th Circuit and Arizona-specific. |
+
+### [Employee Ownership and Worker Co-ops](./model-law/eo/)
+
+Federal, state, and local laws, bills, programs, and model policy for ESOPs, employee ownership trusts, and worker cooperatives — newest first (2026, 2025, 2024).
+
+| Resource | Description |
+|----------|-------------|
+| [Federal](./model-law/eo/01-federal.md) | ESOP law, DOL enforcement, SBA lending, WORK Act grants |
+| [State](./model-law/eo/02-state.md) | State EO centers, tax incentives, procurement preferences — find your state |
+| [Local](./model-law/eo/03-local.md) | City and county succession and legacy-business programs |
+| [Model Legislation & Toolkits](./model-law/eo/04-model-legislation.md) | Model state bills, policy toolkits, research |
+| [**Worker Co-ops**](./model-law/eo/coops/) | Co-op statutes, city co-op programs, federal co-op financing, model ordinances |
 
 ### [Community-Owned Utilities](./model-law/community-owned/)
 

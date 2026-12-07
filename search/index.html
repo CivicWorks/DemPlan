@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search model laws and policy — DemPlan</title>
+<style>
+  :root { --fg:#1d232b; --muted:#5d6773; --line:#dde2e8; --bg:#fff; --soft:#f5f7f9; --accent:#1f5fa8; --chip:#eef3f9; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e6e9ed; --muted:#9aa4af; --line:#2f363e; --bg:#14181c; --soft:#1b2025; --accent:#7fb2ec; --chip:#1f2a36; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--fg); background:var(--bg); }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  form { display:flex; gap:8px; }
+  input[type=search] { flex:1; font:inherit; padding:12px 14px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--fg); }
+  button { font:inherit; padding:10px 16px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 8px; }
+  select { font:inherit; font-size:.9rem; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
+  .status { color: var(--muted); font-size:.9rem; min-height:1.4em; margin: 8px 0 16px; }
+  .answer { background: var(--soft); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:24px; white-space:pre-wrap; }
+  .answer h2 { font-size:1rem; margin:0 0 8px; }
+  .result { padding:14px 0; border-top:1px solid var(--line); }
+  .result a.title { font-weight:600; color:var(--accent); text-decoration:none; font-size:1.05rem; }
+  .result a.title:hover { text-decoration:underline; }
+  .crumbs { color:var(--muted); font-size:.85rem; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+  .chip { background:var(--chip); border-radius:999px; padding:1px 10px; font-size:.8rem; }
+  .snippet { margin:4px 0 0; color:var(--fg); }
+  mark { background: #fde68a; color: inherit; padding: 0 1px; }
+  @media (prefers-color-scheme: dark) { mark { background:#6b5a14; } }
+  details { margin-top: 32px; color: var(--muted); font-size:.9rem; }
+  details input { width:100%; font:inherit; padding:8px; margin:6px 0; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
+  .num { color: var(--muted); font-variant-numeric: tabular-nums; margin-right:6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Search model laws and policy</h1>
+  <p class="sub">Employee ownership, co-ops, immigration, community-owned utilities, and more from the <a href="https://github.com/CivicWorks/DemPlan">DemPlan</a> collection. Search by meaning or keywords.</p>
+
+  <form id="f">
+    <input id="q" type="search" placeholder="e.g. state tax credit for selling a business to employees" autocomplete="off" autofocus>
+    <button id="go" type="submit">Search</button>
+    <button id="ask" type="button" class="secondary" title="Get a short answer with citations, written by Claude from the matching sections">Ask</button>
+  </form>
+
+  <div class="filters">
+    <select id="section"><option value="">All topics</option></select>
+    <select id="level">
+      <option value="">Any level</option><option>Federal</option><option>State</option><option>County</option><option>City</option><option>Multi-state</option>
+    </select>
+    <select id="type">
+      <option value="">Any type</option><option>Enacted law</option><option value="Bill">Bill</option><option>Program</option><option>Executive order</option><option>Agency rule</option><option>Model legislation</option><option>Toolkit</option>
+    </select>
+    <select id="tag"><option value="">Any tag</option></select>
+    <select id="since">
+      <option value="">Any year</option><option value="2026">2026</option><option value="2025">2025 and later</option><option value="2024">2024 and later</option><option value="2020">2020 and later</option>
+    </select>
+  </div>
+
+  <div class="status" id="status">Loading index…</div>
+  <div id="answer"></div>
+  <div id="results"></div>
+
+  <details>
+    <summary>About this search, and the Ask button</summary>
+    <p>Search runs entirely in your browser: a small embedding model matches by meaning, combined with keyword matching. Nothing you type is sent anywhere.</p>
+    <p><b>Ask</b> sends your question and the top matching sections to Claude (Anthropic) to write a short answer with citations. It needs your own Anthropic API key, which is kept only in this browser's local storage.</p>
+    <input id="key" type="password" placeholder="Anthropic API key (sk-ant-…)" autocomplete="off">
+    <p>Command-line version: <code>tools/search-index/ask.mjs</code> in the repo. Index rebuilt automatically when Markdown changes.</p>
+  </details>
+</main>
+
+<script type="module">
+import { prepare, search, buildPrompt, SYSTEM_PROMPT, tokenize, matchesFilters } from "./retrieve.js";
+
+const $ = (id) => document.getElementById(id);
+const status = (s) => ($("status").textContent = s);
+let prep, extractor;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function snippet(text, query) {
+  const toks = tokenize(query);
+  const lower = text.toLowerCase();
+  let at = -1;
+  for (const t of toks) { const i = lower.indexOf(t); if (i >= 0 && (at < 0 || i < at)) at = i; }
+  const start = Math.max(0, at - 120);
+  let s = (start ? "…" : "") + text.slice(start, start + 360) + (text.length > start + 360 ? "…" : "");
+  s = esc(s);
+  for (const t of toks.filter((t) => t.length > 2)) s = s.replace(new RegExp(`(${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi"), "<mark>$1</mark>");
+  return s;
+}
+
+function filters() {
+  return { section: $("section").value, level: $("level").value, type: $("type").value, tag: $("tag").value, minYear: $("since").value };
+}
+
+async function embed(q) {
+  if (!extractor) return null;
+  const out = await extractor(prep.queryPrefix + q, { pooling: prep.pooling, normalize: true });
+  return out.data;
+}
+
+async function run(k = 20) {
+  const q = $("q").value.trim();
+  const params = new URLSearchParams({ q, ...Object.fromEntries(Object.entries(filters()).filter(([, v]) => v)) });
+  history.replaceState(null, "", q ? "?" + params : location.pathname);
+  const anyFilter = Object.values(filters()).some(Boolean);
+  if (!q && !anyFilter) { $("results").innerHTML = ""; status(`${prep.count} sections indexed.`); return []; }
+  let res;
+  if (!q) {
+    // Browse mode: every law/program entry matching the filters, newest first.
+    res = prep.chunks.filter((c) => (c.type || c.jurisdiction) && matchesFilters(c, filters()))
+      .sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0)).map((chunk) => ({ chunk }));
+    status(`${res.length} entries match these filters, newest first.`);
+  } else {
+    const qvec = await embed(q);
+    res = search(prep, q, qvec, { k, filters: filters() });
+    status(res.length ? `${res.length} matching sections${qvec ? "" : " (keyword only while the meaning model loads)"}` : "No matches. Try different words or clear the filters.");
+  }
+  $("results").innerHTML = res.map((r, i) => {
+    const c = r.chunk;
+    const chips = [c.jurisdiction, c.level, c.type, c.year].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join("");
+    return `<div class="result">
+      <div class="crumbs">${esc(c.section)} › ${esc(c.docTitle)}</div>
+      <span class="num">[${i + 1}]</span><a class="title" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.heading)}</a>
+      ${chips ? `<div class="meta">${chips}</div>` : ""}
+      <p class="snippet">${q ? snippet(c.text, q) : esc(c.text.slice(0, 300)) + (c.text.length > 300 ? "…" : "")}</p>
+    </div>`;
+  }).join("");
+  return res;
+}
+
+async function ask() {
+  const q = $("q").value.trim();
+  if (!q) return;
+  const key = $("key").value.trim() || localStorage.getItem("demplan-anthropic-key");
+  if (!key) { $("answer").innerHTML = ""; status("Ask needs an Anthropic API key — open “About this search” below and paste one."); document.querySelector("details").open = true; $("key").focus(); return; }
+  localStorage.setItem("demplan-anthropic-key", key);
+  const res = await run(8);
+  if (!res.length) return;
+  $("answer").innerHTML = `<div class="answer"><h2>Answer</h2><span id="atext">Thinking…</span></div>`;
+  $("ask").disabled = true;
+  try {
+    const { default: Anthropic } = await import("https://esm.sh/@anthropic-ai/sdk@1.17.0");
+    const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
+    const stream = client.beta.messages.stream({
+      model: "claude-opus-5-5",
+      max_tokens: 16000,
+      thinking: { type: "adaptive" },
+      output_config: { effort: "medium" },
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: SYSTEM_PROMPT,
+      messages: [{ role: "user", content: buildPrompt(q, res) }],
+    });
+    let text = "";
+    stream.on("text", (t) => { text += t; $("atext").textContent = text; });
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === "refusal") $("atext").textContent = text + "\n\n[The model declined to answer this question.]";
+  } catch (e) {
+    $("atext").textContent = "Could not get an answer: " + (e?.message || e);
+  } finally {
+    $("ask").disabled = false;
+  }
+}
+
+$("f").addEventListener("submit", (e) => { e.preventDefault(); $("answer").innerHTML = ""; run(); });
+$("ask").addEventListener("click", ask);
+for (const id of ["section", "level", "type", "tag", "since"]) $(id).addEventListener("change", () => run());
+$("key").value = localStorage.getItem("demplan-anthropic-key") || "";
+
+const index = await (await fetch("./index.json")).json();
+prep = prepare(index);
+for (const s of [...new Set(index.chunks.map((c) => c.section))].sort()) $("section").insertAdjacentHTML("beforeend", `<option>${esc(s)}</option>`);
+const tagCounts = {};
+for (const c of index.chunks) for (const t of c.tags || []) tagCounts[t] = (tagCounts[t] || 0) + 1;
+for (const t of Object.keys(tagCounts).filter((t) => tagCounts[t] >= 3).sort()) $("tag").insertAdjacentHTML("beforeend", `<option>${esc(t)}</option>`);
+const p = new URLSearchParams(location.search);
+for (const [k, id] of [["q", "q"], ["section", "section"], ["level", "level"], ["type", "type"], ["tag", "tag"], ["minYear", "since"]]) if (p.get(k)) $(id).value = p.get(k);
+status(`${index.count} sections indexed. Loading the meaning model…`);
+if ($("q").value) run();
+
+try {
+  const { pipeline } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2");
+  extractor = await pipeline("feature-extraction", index.model, { dtype: "q8" });
+  status(`${index.count} sections indexed. Ready.`);
+  if ($("q").value) run();
+} catch (e) {
+  status(`${index.count} sections indexed. Keyword search only (meaning model failed to load).`);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+name: Rebuild search index
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/*.md"
+      - "tools/search-index/**"
+      - "search/retrieve.js"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: search-index
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: tools/search-index/.cache
+          key: hf-bge-small-en-v1.5
+      - name: Build index
+        working-directory: tools/search-index
+        run: |
+          npm install --no-audit --no-fund
+          node build.mjs
+      - name: Commit index if changed
+        run: |
+          if git diff --quiet -- search/index.json; then echo "index unchanged"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add search/index.json
+          git commit -m "Rebuild search index"
+          git push

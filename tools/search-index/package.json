@@ -1,0 +1,14 @@
+{
+  "name": "demplan-search-index",
+  "private": true,
+  "type": "module",
+  "description": "Builds the semantic + keyword search index for DemPlan and answers questions over it",
+  "scripts": {
+    "build": "node build.mjs",
+    "ask": "node ask.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@huggingface/transformers": "^4.3.2"
+  }
+}
