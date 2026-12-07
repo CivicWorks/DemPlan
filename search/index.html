@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Search model laws and policy — DemPlan</title>
 <style>
   :root { --fg:#1d232b; --muted:#5d6773; --line:#dde2e8; --bg:#fff; --soft:#f5f7f9; --accent:#1f5fa8; --chip:#eef3f9; }
-  @media (prefers-color-scheme: dark) { :root { --fg:#e6e9ed; --muted:#9aa4af; --line:#2f363e; --bg:#14181c; --soft:#1b2025; --accent:#7fb2ec; --chip:#1f2a36; } }
+  :root[data-theme=dark] { --fg:#e6e9ed; --muted:#9aa4af; --line:#2f363e; --bg:#14181c; --soft:#1b2025; --accent:#7fb2ec; --chip:#1f2a36; color-scheme: dark; }
+  #theme { position:absolute; top:16px; right:16px; background:transparent; color:var(--muted); border:1px solid var(--line); font-size:.85rem; padding:6px 12px; }
   * { box-sizing: border-box; }
   body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--fg); background:var(--bg); }
   main { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
@@ -30,13 +31,14 @@
   .chip { background:var(--chip); border-radius:999px; padding:1px 10px; font-size:.8rem; }
   .snippet { margin:4px 0 0; color:var(--fg); }
   mark { background: #fde68a; color: inherit; padding: 0 1px; }
-  @media (prefers-color-scheme: dark) { mark { background:#6b5a14; } }
+  :root[data-theme=dark] mark { background:#6b5a14; }
   details { margin-top: 32px; color: var(--muted); font-size:.9rem; }
   details input { width:100%; font:inherit; padding:8px; margin:6px 0; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
   .num { color: var(--muted); font-variant-numeric: tabular-nums; margin-right:6px; }
 </style>
 </head>
 <body>
+<button id="theme" type="button">Dark mode</button>
 <main>
   <h1>Search model laws and policy</h1>
   <p class="sub">Employee ownership, co-ops, immigration, community-owned utilities, and more from the <a href="https://github.com/CivicWorks/DemPlan">DemPlan</a> collection. Search by meaning or keywords.</p>
@@ -78,6 +80,15 @@
 import { prepare, search, buildPrompt, SYSTEM_PROMPT, tokenize, matchesFilters } from "./retrieve.js";
 
 const $ = (id) => document.getElementById(id);
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("theme").textContent = t === "dark" ? "Light mode" : "Dark mode";
+  try { localStorage.setItem("demplan-theme", t); } catch {}
+}
+let savedTheme = "light";
+try { savedTheme = localStorage.getItem("demplan-theme") || "light"; } catch {}
+setTheme(savedTheme);
+$("theme").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 const status = (s) => ($("status").textContent = s);
 let prep, extractor;
 
