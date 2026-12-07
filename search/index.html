@@ -83,7 +83,13 @@ let prep, extractor;
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+function body(text) {
+  const i = text.indexOf("What it does");
+  return i > 0 ? text.slice(i) : text;
+}
+
 function snippet(text, query) {
+  text = body(text);
   const toks = tokenize(query);
   const lower = text.toLowerCase();
   let at = -1;
@@ -129,7 +135,7 @@ async function run(k = 20) {
       <div class="crumbs">${esc(c.section)} › ${esc(c.docTitle)}</div>
       <span class="num">[${i + 1}]</span><a class="title" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.heading)}</a>
       ${chips ? `<div class="meta">${chips}</div>` : ""}
-      <p class="snippet">${q ? snippet(c.text, q) : esc(c.text.slice(0, 300)) + (c.text.length > 300 ? "…" : "")}</p>
+      <p class="snippet">${q ? snippet(c.text, q) : esc(body(c.text).slice(0, 300)) + (body(c.text).length > 300 ? "…" : "")}</p>
     </div>`;
   }).join("");
   return res;
